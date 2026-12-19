@@ -39,24 +39,121 @@ choices!(Magic,
     Shield => "Shield",
     Strike => "Magic damage",
     Unlock => "Unlock door",
-    Recall => "Recall to start"
+    Recall => "Recall to start",
+    Cure => "Cure poison",
+    Awaken => "Awaken",
+    Revive => "Revive",
+    Sleep => "Sleep",
+    Poison => "Poison",
+    Charm => "Charm",
+    Fear => "Fear",
+    Confuse => "Confuse",
+    Invisible => "Invisibility",
+    Haste => "Quickness",
+    TimeStop => "Time stop",
+    Drain => "Life drain",
+    Blink => "Blink",
+    Travel => "Gate travel",
+    Fire => "Wall of fire",
+    Venom => "Poison field",
+    Slumber => "Sleep field",
+    Barrier => "Barrier",
+    Dispel => "Dispel field",
+    Seal => "Seal door",
+    Reveal => "Reveal",
+    Summon => "Summon guardian",
+    Ascend => "Ascend",
+    Descend => "Descend",
+    Locate => "Locate",
+    Vanish => "Vanish",
+    Food => "Conjure food",
+    Nullify => "Nullify magic",
+    TurnUndead=>"Turn undead", Rat=>"Rat form", Mirror=>"Mirror ally", Energy=>"Energy field",
+    Sight=>"True sight", Survey=>"Scout map", Unseal=>"Break seal"
 );
-choices!(Trigger,
-    Interact => "On Interact",
-    Start => "On Start",
-    Enter => "On Enter",
-    UseItem => "On Use Item",
-    Talk => "On Talk",
-    Turn => "On Step",
-    Attack => "On Attack",
-    Defeated => "On Defeated",
-    Death => "On Death",
-    Resurrection => "On Revival",
-    Look => "On Look",
-    Search => "On Search",
-    Pick => "On Pick",
-    Change => "On Change"
-);
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub enum Trigger {
+    Interact,
+    Start,
+    Enter,
+    UseItem,
+    Talk,
+    Turn,
+    Attack,
+    Defeated,
+    Death,
+    Resurrection,
+    Look,
+    Search,
+    Pick,
+    Change,
+    Routine,
+    Watch(Id),
+}
+impl Trigger {
+    pub const ALL: &'static [Self] = &[
+        Self::Interact,
+        Self::Start,
+        Self::Enter,
+        Self::UseItem,
+        Self::Talk,
+        Self::Turn,
+        Self::Attack,
+        Self::Defeated,
+        Self::Death,
+        Self::Resurrection,
+        Self::Look,
+        Self::Search,
+        Self::Pick,
+        Self::Change,
+        Self::Routine,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Interact => "On Interact",
+            Self::Start => "On Start",
+            Self::Enter => "On Enter",
+            Self::UseItem => "On Use Item",
+            Self::Talk => "On Talk",
+            Self::Turn => "On Step",
+            Self::Attack => "On Attack",
+            Self::Defeated => "On Defeated",
+            Self::Death => "On Death",
+            Self::Resurrection => "On Revival",
+            Self::Look => "On Look",
+            Self::Search => "On Search",
+            Self::Pick => "On Pick",
+            Self::Change => "On Change",
+            Self::Routine => "Routine",
+            Self::Watch(_) => "On Change",
+        }
+    }
+    pub fn watch(self) -> bool {
+        matches!(self, Self::Change | Self::Watch(_))
+    }
+}
+impl From<Trigger> for String {
+    fn from(t: Trigger) -> Self {
+        match t {
+            Trigger::Watch(n) => format!("watch:{n}"),
+            _ => t.label().into(),
+        }
+    }
+}
+impl TryFrom<String> for Trigger {
+    type Error = &'static str;
+    fn try_from(s: String) -> Result<Self, Self::Error> {
+        if let Some(n) = s.strip_prefix("watch:") {
+            return n.parse().map(Self::Watch).map_err(|_| "invalid watch id");
+        }
+        Self::ALL
+            .iter()
+            .find(|t| t.label() == s)
+            .copied()
+            .ok_or("unknown event")
+    }
+}
 choices!(Kind,
     Choice => "Ask yes / no",
     Active => "Quest active",
@@ -96,7 +193,9 @@ choices!(Kind,
     Quake => "Earthquake",
     Sound => "Play sound",
     Tint => "Color FX",
-    Reset => "Clear color FX"
+    Reset => "Clear color FX",
+    Recruit => "Offer to join",
+    CastMenu => "Choose spell"
 );
 impl Kind {
     pub fn branch(self) -> bool {
@@ -141,7 +240,7 @@ impl Operation {
             Time | Reaction | SetReaction | Sound => (0..3).contains(&v),
             Tint => (0..4).contains(&v),
             Attribute => (0..3).contains(&self.extra) && v >= 0,
-            Blocking => (0..2).contains(&v),
+            Blocking => (0..3).contains(&v),
             Damage | Gold | Xp | Healer => v >= 0,
             Travel => v != 0,
             _ => true,
@@ -150,6 +249,8 @@ impl Operation {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
+    #[serde(default)]
+    pub goods: Goods,
     pub name: String,
     pub icon: Id,
     pub kind: ItemKind,
@@ -164,6 +265,8 @@ impl std::fmt::Display for Item {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Actor {
+    #[serde(default)]
+    pub profile: Profile,
     pub name: String,
     pub icon: Id,
     pub attributes: [u8; 3],
@@ -176,6 +279,14 @@ pub struct Actor {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spell {
+    #[serde(default)]
+    pub range: u32,
+    #[serde(default)]
+    pub radius: u32,
+    #[serde(default)]
+    pub duration: u32,
+    #[serde(default)]
+    pub destination: Id,
     pub name: String,
     pub icon: Id,
     pub mana: u32,
@@ -187,6 +298,29 @@ pub struct Spell {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Player {
+    #[serde(default)]
+    pub weather: [u8; 3],
+    #[serde(default)]
+    pub skills: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub bonus: [u8; 3],
+    #[serde(default)]
+    pub conditions: BTreeMap<Condition, u32>,
+    #[serde(default)]
+    pub objectives: BTreeMap<String, String>,
+    #[serde(default)]
+    pub favorites: Vec<Id>,
+    #[serde(default)]
+    pub fuel: BTreeMap<Id, Vec<u32>>,
+    #[serde(default)]
+    pub burning: u32,
+    #[serde(default)]
+    pub torch: Option<Id>,
+    #[serde(default)]
+    pub party: BTreeSet<Id>,
+    #[serde(default)]
+    pub companions: BTreeMap<Id, Companion>,
+
     pub actor: Id,
     pub hp: u32,
     pub mp: u32,
@@ -207,10 +341,50 @@ pub struct Player {
     pub won: bool,
     pub tint: Option<u8>,
 }
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Companion {
+    pub hp: u32,
+    pub mp: u32,
+    pub xp: u32,
+    pub order: Order,
+    pub weapon: Option<Id>,
+    pub armor: Option<Id>,
+    pub spells: BTreeSet<Id>,
+    pub position: Option<(Id, i16, [i32; 2])>,
+}
+impl Companion {
+    pub fn recruit(a: &Actor, r: &Rules) -> Self {
+        let best = |kinds: &[ItemKind]| {
+            a.inventory
+                .keys()
+                .filter(|i| kinds.contains(&r.items[i].kind))
+                .max_by_key(|i| r.items[i].power)
+                .copied()
+        };
+        Self {
+            hp: actor::max_hp(0),
+            mp: a.attributes[2] as u32,
+            xp: 0,
+            order: Order::Follow,
+            weapon: best(&[ItemKind::Weapon, ItemKind::Ranged]),
+            armor: best(&[ItemKind::Armor]),
+            spells: a.spells.clone(),
+            position: None,
+        }
+    }
+}
+choices!(Order,Follow=>"Follow",Guard=>"Guard",Hold=>"Hold",Assist=>"Assist");
 impl Player {
     pub fn remove(&mut self, item: Id, amount: usize) -> Result<(), Error> {
         inventory::take(&mut self.inventory, &item, amount)
             .map_err(|_| Error::MissingItem(item))?;
+        let remaining = self.inventory.get(&item).copied().unwrap_or(0);
+        if remaining == 0 && self.torch == Some(item) {
+            self.snuff();
+        }
+        if let Some(v) = self.fuel.get_mut(&item) {
+            v.truncate(remaining.saturating_sub(usize::from(self.torch == Some(item))));
+        }
         if !self.inventory.contains_key(&item) {
             if self.weapon == Some(item) {
                 self.weapon = None;
@@ -231,6 +405,17 @@ impl Player {
 /// Mutable shared placement state. Checkpoint with all player records.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fixtures {
+    #[serde(default)]
+    pub variables: BTreeMap<Id, BTreeMap<String, i32>>,
+    #[serde(default)]
+    pub flags: BTreeMap<Id, BTreeSet<String>>,
+    #[serde(default)]
+    pub conditions: BTreeMap<Id, BTreeMap<Condition, u32>>,
+
+    #[serde(default)]
+    pub groups: BTreeMap<Id, Id>,
+    #[serde(default)]
+    pub conjured: BTreeSet<Id>,
     pub claimed: BTreeSet<Id>,
     pub unlocked: BTreeSet<Id>,
     pub hidden: BTreeSet<Id>,

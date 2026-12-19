@@ -35,6 +35,7 @@ fn project(steps: Vec<Step>) -> Rules {
         events: BTreeMap::from([(
             Trigger::Interact,
             EventGraph {
+                settings: Default::default(),
                 positions: Default::default(),
                 wires: nodes
                     .keys()
@@ -45,6 +46,7 @@ fn project(steps: Vec<Step>) -> Rules {
         )]),
     };
     let actor = Actor {
+        profile: Default::default(),
         name: "Mage".into(),
         attributes: [8, 9, 10],
         icon: 1,
@@ -56,6 +58,7 @@ fn project(steps: Vec<Step>) -> Rules {
         routine: Routine::Guard,
     };
     let item = |price| Item {
+        goods: Default::default(),
         name: "Item".into(),
         kind: ItemKind::Potion,
         price,
@@ -63,6 +66,7 @@ fn project(steps: Vec<Step>) -> Rules {
         icon: 1,
     };
     Rules {
+        catalogs: Default::default(),
         player: 1,
         actors: BTreeMap::from([(1, actor)]),
         items: BTreeMap::from([(1, item(4)), (2, item(7))]),

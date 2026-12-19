@@ -18,6 +18,9 @@ pub struct Binding {
 }
 
 mod definitions;
+mod equipment;
+mod properties;
+pub use properties::*;
 mod engine;
 pub use definitions::*;
 pub use engine::*;
@@ -48,6 +51,8 @@ impl Behavior {
 /// All step IDs, connections and coordinates are local to this graph.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventGraph {
+    #[serde(default)]
+    pub settings: BTreeMap<Id, Settings>,
     pub nodes: BTreeMap<Id, Step>,
     pub wires: Vec<Wire>,
     #[serde(default)]
@@ -94,6 +99,7 @@ impl EventGraph {
         if self
             .positions
             .keys()
+            .chain(self.settings.keys())
             .any(|id| *id != 0 && !self.nodes.contains_key(id))
         {
             return Err("Unknown card position");
@@ -109,6 +115,8 @@ impl EventGraph {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
+    #[serde(default)]
+    pub catalogs: Catalogs,
     pub player: Id,
     pub actors: BTreeMap<Id, Actor>,
     pub items: BTreeMap<Id, Item>,
@@ -135,8 +143,19 @@ impl Rules {
                     .all(|(i, n)| *n > 0 && self.items.contains_key(i))
                     && a.spells.iter().all(|s| self.spells.contains_key(s))
             })
+            && self.items.iter().all(|(i, item)| {
+                item.goods
+                    .recipe
+                    .iter()
+                    .all(|(k, n)| k != i && *n > 0 && self.items.contains_key(k))
+            })
+            && self
+                .actors
+                .values()
+                .all(|a| a.profile.loot == 0 || self.items.contains_key(&a.profile.loot))
             && self.spells.values().all(|s| {
-                (1..=5).contains(&s.level)
+                (s.destination == 0 || self.catalogs.locations.contains_key(&s.destination))
+                    && (1..=5).contains(&s.level)
                     && s.power > 0
                     && s.reagents
                         .iter()
@@ -148,6 +167,14 @@ impl Rules {
                     Owner::Item(id) => self.items.contains_key(id),
                 }) && b.speaker.is_none_or(|id| self.actors.contains_key(&id))
                     && b.validate().is_ok()
+                    && b.events.values().all(|g| {
+                        g.settings.values().all(|s| {
+                            (s.item == 0 || self.items.contains_key(&s.item))
+                                && (s.location == 0
+                                    || self.catalogs.locations.contains_key(&s.location))
+                                && (s.cue == 0 || self.catalogs.sounds.contains_key(&s.cue))
+                        })
+                    })
                     && b.steps().all(|s| match s {
                         Step::GiveItem { item, count } => {
                             *count != 0 && self.items.contains_key(item)
@@ -166,6 +193,7 @@ impl Rules {
         let actor = self.actors.get(&self.player)?;
         Some(Player {
             actor: self.player,
+            skills: actor.profile.skills.clone(),
             hp: actor::max_hp(0),
             mp: actor.attributes[2].into(),
             xp: 0,
