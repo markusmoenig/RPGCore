@@ -1,0 +1,11 @@
+[package]
+name = "rpg-color"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Non-destructive palette mapping and GPU color grades for RPG artwork"
+
+[dependencies]
+image = { version = "0.25", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
