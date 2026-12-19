@@ -20,3 +20,9 @@ Use `output::Output` for a final display palette after lighting, fog and effects
 For a software renderer, cache `settings.mapper()` and call `mapper.map(rgb, [x, y])` on 24-bit RGB. Preserve alpha separately. Rebuild the mapper after a settings change.
 
 For WGSL, include `rpg_color::OUTPUT_WGSL` and provide a function named `output_swatch(index: u32) -> vec4f` that reads `settings.table()` from an array of 256 vec4f entries. Upload the table when the palette changes. Pass `settings.params()` as a vec4u and `settings.dither.side()` as a u32. Call `output_pixels(rgb, pixel_xy, params, side)` using display-space RGB and unsigned pixel coordinates. The host chooses the bindings and which layers to process.
+
+## rpg-visual
+
+Store a MapVisual per map and resolve its optional style ID against the project default. The destination chooses the entry transition. To replay an entry, sample a Timeline with the world timestamp, mix the two views by the returned weight, then overlay the fade color with the returned opacity. Instant changes complete on the start tick.
+
+WorldClock provides a shared time of day with a configurable rate. Sample it with the same simulation timestamps as the transitions. Use daylight on outdoor maps for dawn and dusk. The library needs no renderer, wall clock or network connection. Hosts own the style assets, event delivery and gameplay rules.

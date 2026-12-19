@@ -1,0 +1,12 @@
+[package]
+name = "rpg-visual"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Map appearance, timed transitions and daylight for shared RPG worlds"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
