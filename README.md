@@ -12,3 +12,11 @@ Shared Rust libraries for RPG creation tools. The workspace builds independently
 The host handles file access, networking, undo, animation timing, scene lighting and user interface. No GPU is required to run the library tests.
 
 Run `cargo test --workspace --locked` from this directory.
+
+### Output palettes
+
+Use `output::Output` for a final display palette after lighting, fog and effects, before the interface and display transfer. The default bypasses the pass. Supply up to 256 swatches. Strength 100 always emits a palette color. Lower values blend the chosen ink with the input. Ordered dithering uses a fixed Bayer pattern, an adjustable amount and a scale in physical pixels. It projects the source onto the two nearest distinct OKLab colors.
+
+For a software renderer, cache `settings.mapper()` and call `mapper.map(rgb, [x, y])` on 24-bit RGB. Preserve alpha separately. Rebuild the mapper after a settings change.
+
+For WGSL, include `rpg_color::OUTPUT_WGSL` and provide a function named `output_swatch(index: u32) -> vec4f` that reads `settings.table()` from an array of 256 vec4f entries. Upload the table when the palette changes. Pass `settings.params()` as a vec4u and `settings.dither.side()` as a u32. Call `output_pixels(rgb, pixel_xy, params, side)` using display-space RGB and unsigned pixel coordinates. The host chooses the bindings and which layers to process.

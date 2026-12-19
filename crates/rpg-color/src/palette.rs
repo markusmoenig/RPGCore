@@ -141,7 +141,7 @@ pub fn linear_rgb(rgb: u32) -> [f32; 3] {
     })
 }
 
-fn oklab(rgb: u32) -> [f32; 3] {
+pub(crate) fn oklab(rgb: u32) -> [f32; 3] {
     let [r, g, b] = linear_rgb(rgb);
     let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
     let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
