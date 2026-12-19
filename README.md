@@ -26,3 +26,13 @@ For WGSL, include `rpg_color::OUTPUT_WGSL` and provide a function named `output_
 Store a MapVisual per map and resolve its optional style ID against the project default. The destination chooses the entry transition. To replay an entry, sample a Timeline with the world timestamp, mix the two views by the returned weight, then overlay the fade color with the returned opacity. Instant changes complete on the start tick.
 
 WorldClock provides a shared time of day with a configurable rate. Sample it with the same simulation timestamps as the transitions. Use daylight on outdoor maps for dawn and dusk. The library needs no renderer, wall clock or network connection. Hosts own the style assets, event delivery and gameplay rules.
+
+## rpg-rules
+
+The headless rules library handles progression, physical damage with an explicit percentile roll, inventory counts, spell cost checks and branch traversal. The host chooses stack identity, targeting, event vocabulary, time and persistence. The spell payment plan lists specific stacks so consuming a reagent preserves the other variants and their animation clocks.
+
+The behavior module shares Next, Yes and No ports and wire edits with both makers. Validation checks connections, reachability and cycles, including branches that a playtest never visited. Hosts may use direct jumps when executing compiled graphs.
+
+The encounter module supplies small serializable project definitions and separate player and fixture state. Validate rules and unique placement IDs at load time. Resolve range and visibility on the host. Apply interactions serially, then persist public fixtures and private player records together before replying. The library does not open sockets or load art.
+
+Each behavior stores an independent EventGraph for each trigger. Node zero starts the selected event. IDs and layout positions are local to that graph. An empty event does nothing. Use Rules::execute with a host-supplied event, clock, random seed and resolved placement. A question or shop offer leaves all state unchanged. Replay the same request with the answers or purchase after validating the target again. Apply the reported world and presentation effects only after a successful commit. Award milestones are per player. Placement claims, reactions, movement routines and creature HP belong to the shared fixtures.
