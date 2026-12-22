@@ -96,6 +96,23 @@ impl Rules {
         world: &mut Fixtures,
         player: &mut Player,
     ) -> Result<Report, Error> {
+        self.execute_with_cast(b, trigger, ctx, world, player, |id, p, w| {
+            self.cast(id, p, w, Some(b), ctx.door)
+        })
+    }
+
+    /// Resolve a Cast card against the host's editable spell graph. The hook
+    /// receives the draft at that exact point in the path. Like the returned
+    /// effects, defer external changes until the event commits without a prompt.
+    pub fn execute_with_cast(
+        &self,
+        b: Binding,
+        trigger: Trigger,
+        ctx: &Context,
+        world: &mut Fixtures,
+        player: &mut Player,
+        mut cast: impl FnMut(Id, &mut Player, &mut Fixtures) -> Result<Report, Error>,
+    ) -> Result<Report, Error> {
         let event = self.behaviors.get(&b.behavior).ok_or(Error::Invalid)?;
         let graph = event.events.get(&trigger).ok_or(Error::Invalid)?;
         if b.placement == 0 || graph.nodes.contains_key(&0) {
@@ -118,12 +135,25 @@ impl Rules {
         let path = behavior::run_path(
             0,
             |node, output| behavior::wire(&graph.wires, OutputPort { node, output }).map(|w| w.to),
-            |node| match run.step(node, graph.nodes.get(&node)?) {
-                Ok(output) if run.report.question.is_none() => Some(output),
-                Ok(_) => None,
-                Err(e) => {
-                    error = e;
-                    None
+            |node| {
+                let result = match graph.nodes.get(&node)? {
+                    Step::Cast { spell } => {
+                        cast(*spell, &mut run.player, &mut run.world).map(|result| {
+                            run.report.message = result.message;
+                            run.report.lines.extend(result.lines);
+                            run.report.effects.extend(result.effects);
+                            Output::Next
+                        })
+                    }
+                    step => run.step(node, step),
+                };
+                match result {
+                    Ok(output) if run.report.question.is_none() => Some(output),
+                    Ok(_) => None,
+                    Err(e) => {
+                        error = e;
+                        None
+                    }
                 }
             },
         );

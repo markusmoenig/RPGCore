@@ -246,3 +246,52 @@ fn same_card_id_can_award_once_per_event_and_empty_handlers_are_safe() {
         Err(Error::Invalid)
     );
 }
+
+#[test]
+fn cast_hook_sees_prior_steps_and_rolls_back_with_the_outer_event() {
+    let r = project(vec![
+        Step::GiveItem { item: 1, count: 2 },
+        Step::Cast { spell: 9 },
+        Step::TakeItem { item: 2 },
+    ]);
+    let mut p = r.spawn().unwrap();
+    let mut w = Fixtures::default();
+    let original = p.clone();
+    let cast = |id, player: &mut Player, fixtures: &mut Fixtures| {
+        assert_eq!(id, 9);
+        assert_eq!(player.inventory[&1], 2);
+        player.remove(1, 1)?;
+        fixtures.unlocked.insert(B.placement);
+        Ok(Report {
+            effects: vec![Effect::Quake],
+            ..Default::default()
+        })
+    };
+    assert_eq!(
+        r.execute_with_cast(
+            B,
+            Trigger::Interact,
+            &Context::default(),
+            &mut w,
+            &mut p,
+            cast
+        ),
+        Err(Error::MissingItem(2))
+    );
+    assert_eq!(p, original);
+    assert_eq!(w, Fixtures::default());
+    p.inventory.insert(2, 1);
+    let result = r
+        .execute_with_cast(
+            B,
+            Trigger::Interact,
+            &Context::default(),
+            &mut w,
+            &mut p,
+            cast,
+        )
+        .unwrap();
+    assert_eq!(p.inventory[&1], 1);
+    assert!(w.unlocked.contains(&B.placement));
+    assert_eq!(result.effects, [Effect::Quake]);
+}

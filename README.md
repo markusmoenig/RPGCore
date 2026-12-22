@@ -46,4 +46,6 @@ Use `rpg_rules::magic::Preset::ALL` as an optional catalog. A preset supplies it
 - For On Use and On Cast, call `activation::run` once after checking the target and cost. It follows the graph from node zero, records optional traces and runs callbacks against a draft. Use `Step::Continue` for ordinary outputs, `Step::Cancel` to reject a path or `Step::BuiltIn` for an item action that pays its own cost. Other completed paths invoke the payment callback once. Use `spell::payment` to recheck ingredients and mana against the draft.
 - Store large collections in `shared::Shared` for copy-on-write. Queue messages, sounds and world edits in the draft. Apply external effects and advance the turn only on success. Cancellation and failures discard the draft. The optional trace remains available for debugging.
 
+Hosts with editable spells can use `Rules::execute_with_cast` to handle a Cast card in a longer encounter. Run the spell against the supplied player and fixtures. Hold external side effects until the encounter succeeds without a pending question. `Rules::execute` keeps its existing single-effect implementation.
+
 See [the activation tests](crates/rpg-rules/tests/activation.rs) for branching, late cancellation and payment examples. The encounter module’s existing single-effect spells remain available to hosts that have yet to adopt graphs.
