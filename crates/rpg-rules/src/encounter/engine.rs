@@ -180,11 +180,9 @@ impl Rules {
         use ItemKind::*;
         let action = match item.kind {
             Weapon | Ranged | Armor => {
-                let slot = if item.kind == Armor {
-                    &mut p.armor
-                } else {
-                    &mut p.weapon
-                };
+                let slot = p
+                    .equipped
+                    .slot_mut(item.gear().ok_or(Error::Invalid)?.slot());
                 *slot = (*slot != Some(id)).then_some(id);
                 if slot.is_some() {
                     "Equipped"
@@ -234,7 +232,7 @@ impl Rules {
             .and_then(|a| self.actors.get(&a))
             .ok_or(Error::Target)?;
         let [strength, dex, _] = p.stats(self.actors.get(&p.actor).ok_or(Error::Invalid)?);
-        let weapon = p.weapon.and_then(|id| self.items.get(&id));
+        let weapon = p.equipped.weapon.and_then(|id| self.items.get(&id));
         let hp = world
             .hp
             .get(&b.placement)
@@ -243,14 +241,7 @@ impl Rules {
         if p.hp == 0 || hp == 0 {
             return Err(Error::Target);
         }
-        let armor = npc
-            .inventory
-            .keys()
-            .filter_map(|i| self.items.get(i))
-            .filter(|i| i.kind == ItemKind::Armor)
-            .map(|i| i.power)
-            .max()
-            .unwrap_or(0);
+        let armor = npc.loadout(self).protection(self);
         let Some(hit) = magic.or_else(|| {
             actor::physical_damage(
                 strength,
@@ -302,6 +293,7 @@ impl Rules {
         }
     }
     /// Member IDs of zero refer to the leader. Reagents and rewards belong to the shared pack.
+    #[allow(clippy::too_many_arguments)] // Preserve the existing party casting API.
     pub fn cast_as(
         &self,
         id: Id,

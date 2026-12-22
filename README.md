@@ -36,3 +36,14 @@ The behavior module shares Next, Yes and No ports and wire edits with both maker
 The encounter module supplies small serializable project definitions and separate player and fixture state. Validate rules and unique placement IDs at load time. Resolve range and visibility on the host. Apply interactions serially, then persist public fixtures and private player records together before replying. The library does not open sockets or load art.
 
 Each behavior stores an independent EventGraph for each trigger. Node zero starts the selected event. IDs and layout positions are local to that graph. An empty event does nothing. Use Rules::execute with a host-supplied event, clock, random seed and resolved placement. A question or shop offer leaves all state unchanged. Replay the same request with the answers or purchase after validating the target again. Apply the reported world and presentation effects only after a successful commit. Award milestones are per player. Placement claims, reactions, movement routines and creature HP belong to the shared fixtures.
+
+### Editable spells and scripted items
+
+Use `rpg_rules::magic::Preset::ALL` as an optional catalog. A preset supplies its name, mana, minimum level and effect. Projects can keep their own IDs and icons. For example, `Preset::Heal.effect().initial_action()` produces `HealTarget(8)`. Fireball produces a strike with damage 12 and radius 0. Start a new spell with `SpellEffect::Script(aim)` and an empty graph.
+
+- Map the initial action to a normal editable node. Resolve food and travel to your project’s item and location IDs. Keep edits in the project and fall back to the preset for untouched spells.
+- Use `templates()` to offer compatible magic actions and `settings()` for numeric values and bounds. Validate with `allowed(target)` and `valid()` before applying the effect. The host resolves targets, checks visibility and supplies world operations. `PartyMagic::apply` handles timed party effects.
+- For On Use and On Cast, call `activation::run` once after checking the target and cost. It follows the graph from node zero, records optional traces and runs callbacks against a draft. Use `Step::Continue` for ordinary outputs, `Step::Cancel` to reject a path or `Step::BuiltIn` for an item action that pays its own cost. Other completed paths invoke the payment callback once. Use `spell::payment` to recheck ingredients and mana against the draft.
+- Store large collections in `shared::Shared` for copy-on-write. Queue messages, sounds and world edits in the draft. Apply external effects and advance the turn only on success. Cancellation and failures discard the draft. The optional trace remains available for debugging.
+
+See [the activation tests](crates/rpg-rules/tests/activation.rs) for branching, late cancellation and payment examples. The encounter module’s existing single-effect spells remain available to hosts that have yet to adopt graphs.

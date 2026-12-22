@@ -247,7 +247,7 @@ impl Settings {
             Gold => int(p.gold),
             Xp => int(p.xp),
             Level => actor::level(p.xp) as i32,
-            Equipped => (p.weapon == Some(self.item) || p.armor == Some(self.item)) as i32,
+            Equipped => p.equipped.contains(self.item) as i32,
             Shield => int(p.shield),
             Light => int(p.light),
             Stage => int(*p.quests.get(name).unwrap_or(&0)),
@@ -316,8 +316,58 @@ impl Settings {
         Ok(())
     }
 }
+options!(Garment,
+    Travel => "Traveller", Ranger => "Ranger", Surcoat => "Surcoat",
+    Gown => "Gown", Apron => "Apron", Vest => "Vest", Habit => "Habit",
+);
+/// Cosmetic choices are independent of starting items and live equipment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Appearance {
+    pub female: bool,
+    pub garment: Garment,
+    pub face: u8,
+    pub skin: u8,
+    pub hair: u8,
+    pub beard: u8,
+    pub hair_color: u8,
+    pub tunic: u8,
+    pub leather: u8,
+}
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            female: false,
+            garment: Garment::Travel,
+            face: 2,
+            skin: 2,
+            hair: 0,
+            beard: 1,
+            hair_color: 2,
+            tunic: 2,
+            leather: 1,
+        }
+    }
+}
+impl Appearance {
+    pub const MAX_PRESETS: usize = 128;
+    pub const MAX_NAME: usize = 32;
+    pub fn valid(self) -> bool {
+        self.face < 6
+            && self.hair < 10
+            && self.beard < 5
+            && [self.skin, self.hair_color, self.tunic, self.leather]
+                .into_iter()
+                .all(|c| c < 7)
+    }
+}
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
+    #[serde(default)]
+    pub appearance: Appearance,
+    #[serde(default)]
+    pub loadout: Option<Loadout>,
+    #[serde(default)]
+    pub humanoid: bool,
     pub undead: bool,
     #[serde(default)]
     pub skills: BTreeMap<String, i32>,
@@ -330,6 +380,7 @@ pub struct Profile {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Goods {
+    pub gear: Option<Gear>,
     pub station: Station,
     pub yield_count: u32,
     pub reach: u32,
@@ -365,6 +416,8 @@ pub struct Sound {
 }
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Catalogs {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub presets: Vec<(String, Appearance)>,
     #[serde(default)]
     pub weather: BTreeMap<Id, [u8; 3]>,
     #[serde(default)]
@@ -412,8 +465,7 @@ impl Player {
         }
         let mut next = self.clone();
         for (&i, &n) in recipe {
-            if (next.weapon == Some(i) || next.armor == Some(i))
-                && next.inventory.get(&i).copied().unwrap_or_default() <= n
+            if next.equipped.contains(i) && next.inventory.get(&i).copied().unwrap_or_default() <= n
             {
                 return Err(Error::MissingItem(i));
             }

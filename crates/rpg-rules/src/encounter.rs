@@ -19,6 +19,7 @@ pub struct Binding {
 
 mod definitions;
 mod equipment;
+pub use equipment::*;
 mod properties;
 pub use properties::*;
 mod engine;
@@ -137,17 +138,32 @@ impl Rules {
             && !self.spells.contains_key(&0)
             && !self.behaviors.contains_key(&0)
             && self.actors.contains_key(&self.player)
+            && self.catalogs.presets.len() <= Appearance::MAX_PRESETS
+            && self.catalogs.presets.iter().all(|(name, look)| {
+                !name.trim().is_empty()
+                    && name.chars().count() <= Appearance::MAX_NAME
+                    && look.valid()
+            })
             && self.actors.values().all(|a| {
                 a.inventory
                     .iter()
                     .all(|(i, n)| *n > 0 && self.items.contains_key(i))
+                    && a.profile.appearance.valid()
+                    && (!a.profile.humanoid || a.profile.loadout.is_some())
+                    && a.profile
+                        .loadout
+                        .is_none_or(|v| v.valid(self, &a.inventory))
                     && a.spells.iter().all(|s| self.spells.contains_key(s))
             })
             && self.items.iter().all(|(i, item)| {
                 item.goods
-                    .recipe
-                    .iter()
-                    .all(|(k, n)| k != i && *n > 0 && self.items.contains_key(k))
+                    .gear
+                    .is_none_or(|g| item.kind.models().contains(&g))
+                    && item
+                        .goods
+                        .recipe
+                        .iter()
+                        .all(|(k, n)| k != i && *n > 0 && self.items.contains_key(k))
             })
             && self
                 .actors
@@ -193,6 +209,7 @@ impl Rules {
         let actor = self.actors.get(&self.player)?;
         Some(Player {
             actor: self.player,
+            equipped: actor.profile.loadout.unwrap_or_default(),
             skills: actor.profile.skills.clone(),
             hp: actor::max_hp(0),
             mp: actor.attributes[2].into(),

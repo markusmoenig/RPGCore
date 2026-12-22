@@ -32,6 +32,13 @@ choices!(ItemKind,
     Torch => "Light source",
     Misc => "Miscellaneous"
 );
+choices!(Slot, Main => "Main hand", Off => "Off hand", Body => "Body", Head => "Head");
+choices!(Gear,
+    Sword => "Sword", Knife => "Dagger", Axe => "Axe", Hammer => "Hammer",
+    Flail => "Flail", Staff => "Staff", Bow => "Bow", Stone => "Stone", Bomb => "Bomb",
+    Shield => "Shield", Buckler => "Buckler", Tunic => "Tunic", Leather => "Leather",
+    Mail => "Chain mail", Plate => "Plate", Robe => "Robe", Hood => "Hood", Helm => "Helmet"
+);
 choices!(Magic,
     Heal => "Heal",
     Mana => "Restore mana",
@@ -328,8 +335,8 @@ pub struct Player {
     pub gold: u32,
     pub inventory: BTreeMap<Id, usize>,
     pub spells: BTreeSet<Id>,
-    pub weapon: Option<Id>,
-    pub armor: Option<Id>,
+    #[serde(flatten)]
+    pub equipped: Loadout,
     pub light: u32,
     pub shield: u32,
     /// Rewards belong to a player even on a shared map.
@@ -347,27 +354,19 @@ pub struct Companion {
     pub mp: u32,
     pub xp: u32,
     pub order: Order,
-    pub weapon: Option<Id>,
-    pub armor: Option<Id>,
+    #[serde(flatten)]
+    pub equipped: Loadout,
     pub spells: BTreeSet<Id>,
     pub position: Option<(Id, i16, [i32; 2])>,
 }
 impl Companion {
     pub fn recruit(a: &Actor, r: &Rules) -> Self {
-        let best = |kinds: &[ItemKind]| {
-            a.inventory
-                .keys()
-                .filter(|i| kinds.contains(&r.items[i].kind))
-                .max_by_key(|i| r.items[i].power)
-                .copied()
-        };
         Self {
             hp: actor::max_hp(0),
             mp: a.attributes[2] as u32,
             xp: 0,
             order: Order::Follow,
-            weapon: best(&[ItemKind::Weapon, ItemKind::Ranged]),
-            armor: best(&[ItemKind::Armor]),
+            equipped: a.loadout(r),
             spells: a.spells.clone(),
             position: None,
         }
@@ -386,12 +385,7 @@ impl Player {
             v.truncate(remaining.saturating_sub(usize::from(self.torch == Some(item))));
         }
         if !self.inventory.contains_key(&item) {
-            if self.weapon == Some(item) {
-                self.weapon = None;
-            }
-            if self.armor == Some(item) {
-                self.armor = None;
-            }
+            self.equipped.clear(item);
         }
         Ok(())
     }
